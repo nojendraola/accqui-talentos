@@ -14,7 +14,6 @@ export const REWARDS_WORKSPACE_NAV = [
   { href: "/admin/rewards/campaigns", label: "Promotional campaigns", group: "operations" },
   { href: "/admin/rewards/referral-rules", label: "Referral rules", group: "operations" },
   { href: "/admin/rewards/members", label: "Members", group: "workspace" },
-  { href: "/admin/rewards/events", label: "Events & tickets", group: "workspace" },
   { href: "/admin/rewards/messages", label: "Messages & support", group: "operations" },
   { href: "/admin/rewards/audit", label: "Activity log", group: "operations" },
   { href: "/admin/rewards/economics", label: "Rules & settings", group: "operations" },

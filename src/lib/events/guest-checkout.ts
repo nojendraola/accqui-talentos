@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { eventsApiBaseUrl } from "./catalogue";
+import { isEventsSurfaceEnabled } from "./preview-fixtures";
 import type { OrderEvent, PaymentSession, Reservation } from "./reservations";
 import { ReservationRefused } from "./reservations";
 
@@ -22,6 +23,7 @@ function valid(value: string | undefined): string | null {
   return expected.length === actual.length && timingSafeEqual(expected, actual) ? ref : null;
 }
 export async function guestRef({ create = false } = {}): Promise<string | null> {
+  if (!isEventsSurfaceEnabled()) return null;
   const jar = await cookies();
   const existing = valid(jar.get(COOKIE)?.value);
   if (existing || !create) return existing;

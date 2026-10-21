@@ -181,13 +181,20 @@ describe("Events workspace boundary", () => {
 });
 
 describe("Workspace integration and ticket support", () => {
-  it.each([AdminEventsWorkspace, AdminMessagingWorkspace])("lets the parent own the page heading and offers privacy-safe ticket support", async (workspace) => {
+  it.each([AdminEventsWorkspace, AdminMessagingWorkspace])("lets the parent own headings and keeps archived ticket support out of messaging", async (workspace) => {
     const html = renderToStaticMarkup(await workspace());
     expect(html).not.toContain("<h1");
     expect(html).not.toContain("<header");
-    expect(html).toContain('href="mailto:support@accqui.com"');
-    expect(html).toContain("event name, date and public ticket reference");
-    expect(html).toContain("Do not include names, recipient email addresses, payment details, QR codes or ticket screenshots");
+    if (workspace === AdminEventsWorkspace) {
+      // Recoverable Events component retains its original private-safe support.
+      expect(html).toContain('href="mailto:support@accqui.com"');
+      expect(html).toContain("event name, date and public ticket reference");
+      expect(html).toContain("Do not include names, recipient email addresses, payment details, QR codes or ticket screenshots");
+    } else {
+      expect(html).toContain("Active queue sample");
+      expect(html).toContain("Recent send states");
+      expect(html).not.toMatch(/event name|ticket reference|QR codes|ticket screenshots/i);
+    }
     expect(html).not.toContain("private@example.com");
     expect(html).not.toMatch(/mailto:[^\"]*\?/);
   });

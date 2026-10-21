@@ -56,21 +56,10 @@ describe("Reply-To selection", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("sends a ticket email replying to support@accqui.com, the address its body names", async () => {
-    await sendTemplateWithResult("events-tickets", "customer@example.test", {
-      eventTitle: "Leicester Jazz Nights: Opening Set",
-      eventWhen: "Fri, 20 Nov 2026 19:00:00 GMT",
-      venueName: "The Cookie",
-      ticketCount: 1,
-      ticketReferences: ["C1AE9-ADE1C"],
-      myTicketsUrl: "https://accqui.com/app/events/tickets",
-      orderReference: "order-1",
-      supportEmail: "support@accqui.com",
-    });
-
-    expect(replyToOfSentMessage()).toBe("support@accqui.com");
+  it("does not construct a provider or send the archived ticket template", async () => {
+    expect(await sendTemplateWithResult("events-tickets", "synthetic@example.test", {})).toEqual({ outcome: "skipped", reason: "disabled" });
+    expect(sendMock).not.toHaveBeenCalled(); expect(insertMock).not.toHaveBeenCalled();
   });
-
   it("leaves every other template replying to hello@accqui.com", async () => {
     await sendTemplateWithResult("application-received", "someone@example.test", {
       firstName: "Sam",

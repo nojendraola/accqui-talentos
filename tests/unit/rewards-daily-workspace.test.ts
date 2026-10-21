@@ -19,7 +19,6 @@ const routes = [
   "/admin/rewards/ledger",
   "/admin/rewards/redemptions",
   "/admin/rewards/members",
-  "/admin/rewards/events",
   "/admin/rewards/messages",
   "/admin/rewards/campaigns",
   "/admin/rewards/referral-rules",

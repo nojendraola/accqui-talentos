@@ -1,0 +1,218 @@
+{
+  "schema": "accqui-official-local-font-provenance-v1",
+  "sourceRepository": "https://github.com/google/fonts",
+  "sourceCommit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+  "families": [
+    {
+      "family": "Inter",
+      "fontSource": {
+        "repository": "google/fonts",
+        "commit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+        "originalFilename": "Inter[opsz,wght].ttf"
+      },
+      "font": {
+        "bytes": 876576,
+        "sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
+        "gitBlob": "047c92f6e2212473dc436020afed689527076d44",
+        "path": "src/app/fonts/inter/Inter-Variable.ttf",
+        "gitMode": "100644",
+        "unmodifiedFullOriginalTTF": true
+      },
+      "style": "normal",
+      "declaredCSSWeights": [
+        "100 900"
+      ],
+      "originalBinaryAxes": [
+        {
+          "tag": "opsz",
+          "min": 14.0,
+          "default": 14.0,
+          "max": 32.0
+        },
+        {
+          "tag": "wght",
+          "min": 100.0,
+          "default": 400.0,
+          "max": 900.0
+        }
+      ],
+      "unicodeCodepointCount": 2849,
+      "license": {
+        "bytes": 4377,
+        "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57",
+        "gitBlob": "21f6aff961064c2e429f570995e446bcdd555422",
+        "path": "public/fonts/licenses/inter-OFL.txt",
+        "publicURL": "/fonts/licenses/inter-OFL.txt",
+        "gitMode": "100644",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/inter/OFL.txt",
+        "identifier": "OFL-1.1",
+        "originalCopyrightHeader": "Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)",
+        "unmodifiedOriginalNoticeAndLicense": true
+      },
+      "metadata": {
+        "bytes": 1342,
+        "sha256": "79e4721ef4f72251c6080a40dfd9efb6728b4df1fc690f0c70eb4b1b5303a5b0",
+        "gitBlob": "2b68e433ea1923f86fa295977274a84e878d65ec",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/inter/METADATA.pb"
+      },
+      "display": "swap",
+      "adjustFontFallback": "Arial"
+    },
+    {
+      "family": "DM Serif Display",
+      "fontSource": {
+        "repository": "google/fonts",
+        "commit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf",
+        "originalFilename": "DMSerifDisplay-Regular.ttf"
+      },
+      "font": {
+        "bytes": 76580,
+        "sha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616",
+        "gitBlob": "bc5ed0cea657f264ea9c2a11a54da62ed619c5da",
+        "path": "src/app/fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
+        "gitMode": "100644",
+        "unmodifiedFullOriginalTTF": true
+      },
+      "style": "normal",
+      "declaredCSSWeights": [
+        "400"
+      ],
+      "originalBinaryAxes": [],
+      "unicodeCodepointCount": 333,
+      "license": {
+        "bytes": 4605,
+        "sha256": "a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231",
+        "gitBlob": "be384f0ec9b54c6fed236106d3f6dfa029780b1b",
+        "path": "public/fonts/licenses/dm-serif-display-OFL.txt",
+        "publicURL": "/fonts/licenses/dm-serif-display-OFL.txt",
+        "gitMode": "100644",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/dmserifdisplay/OFL.txt",
+        "identifier": "OFL-1.1",
+        "originalCopyrightHeader": "Copyright 2014-2018 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries. Copyright 2019 Google LLC.",
+        "unmodifiedOriginalNoticeAndLicense": true
+      },
+      "metadata": {
+        "bytes": 1024,
+        "sha256": "3014380ddec81e774af2ab07a903542367573ce4e4d19ca8c01b928e970c1268",
+        "gitBlob": "5e0109802b01faecdb51cece01cf1477e31fde23",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/dmserifdisplay/METADATA.pb"
+      },
+      "display": "swap",
+      "adjustFontFallback": "Times New Roman"
+    },
+    {
+      "family": "Outfit",
+      "fontSource": {
+        "repository": "google/fonts",
+        "commit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/outfit/Outfit%5Bwght%5D.ttf",
+        "originalFilename": "Outfit[wght].ttf"
+      },
+      "font": {
+        "bytes": 110884,
+        "sha256": "fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade",
+        "gitBlob": "466d6245f9582df39bf73da91a8b3c938fd061cd",
+        "path": "src/app/fonts/outfit/Outfit-Variable.ttf",
+        "gitMode": "100644",
+        "unmodifiedFullOriginalTTF": true
+      },
+      "style": "normal",
+      "declaredCSSWeights": [
+        "400",
+        "500",
+        "600",
+        "700",
+        "800"
+      ],
+      "originalBinaryAxes": [
+        {
+          "tag": "wght",
+          "min": 100.0,
+          "default": 100.0,
+          "max": 900.0
+        }
+      ],
+      "unicodeCodepointCount": 360,
+      "license": {
+        "bytes": 4389,
+        "sha256": "c676351bf8576b9aba743cd5eaa8c0e7ee0d51f805d720447b4df4ddb6a2e416",
+        "gitBlob": "723cd447edee83ed3bb07c3343f478d352aa7440",
+        "path": "public/fonts/licenses/outfit-OFL.txt",
+        "publicURL": "/fonts/licenses/outfit-OFL.txt",
+        "gitMode": "100644",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/outfit/OFL.txt",
+        "identifier": "OFL-1.1",
+        "originalCopyrightHeader": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)",
+        "unmodifiedOriginalNoticeAndLicense": true
+      },
+      "metadata": {
+        "bytes": 835,
+        "sha256": "4cd9d2154f15495ca97de561060d535eaba9f7007be4a87e40f3b58ea8111cf2",
+        "gitBlob": "a74603f110557fc9ddcd23d93dd89ce4b6ef8e2a",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/outfit/METADATA.pb"
+      },
+      "display": "swap",
+      "adjustFontFallback": "Arial"
+    },
+    {
+      "family": "Archivo",
+      "fontSource": {
+        "repository": "google/fonts",
+        "commit": "47d54ca1ebb14fd864695f1d39dc734f39017c33",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf",
+        "originalFilename": "Archivo[wdth,wght].ttf"
+      },
+      "font": {
+        "bytes": 658596,
+        "sha256": "0e094a7d3c7c4c25cf1310c4b30014f1dae9332220b1c2c88f4fa996f0b05053",
+        "gitBlob": "cc64253d36665a5ca0d6719cdf1e32b3de453b51",
+        "path": "src/app/fonts/archivo/Archivo-Variable.ttf",
+        "gitMode": "100644",
+        "unmodifiedFullOriginalTTF": true
+      },
+      "style": "normal",
+      "declaredCSSWeights": [
+        "100 900"
+      ],
+      "originalBinaryAxes": [
+        {
+          "tag": "wght",
+          "min": 100.0,
+          "default": 600.0,
+          "max": 900.0
+        },
+        {
+          "tag": "wdth",
+          "min": 62.0,
+          "default": 100.0,
+          "max": 125.0
+        }
+      ],
+      "unicodeCodepointCount": 653,
+      "license": {
+        "bytes": 4388,
+        "sha256": "108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b",
+        "gitBlob": "8597481ebc941863ab228e79ea4305507cd73cc6",
+        "path": "public/fonts/licenses/archivo-OFL.txt",
+        "publicURL": "/fonts/licenses/archivo-OFL.txt",
+        "gitMode": "100644",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/archivo/OFL.txt",
+        "identifier": "OFL-1.1",
+        "originalCopyrightHeader": "Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)",
+        "unmodifiedOriginalNoticeAndLicense": true
+      },
+      "metadata": {
+        "bytes": 1339,
+        "sha256": "a2e8f63ffa4f9dfe43a65c349b4742e9cd85298802aed890a6315152f2ae231d",
+        "gitBlob": "bf4c77c8a005b43d6216e07523cba1c76f2ceea1",
+        "url": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/archivo/METADATA.pb"
+      },
+      "display": "swap",
+      "adjustFontFallback": "Arial"
+    }
+  ],
+  "coverage": "Full upstream normal TTF bytes; no glyph subsetting, instancing, reencoding or font-name modification.",
+  "licenses": "The original copyright notices and complete OFL-1.1 files are served beside this provenance under /fonts/licenses/."
+}

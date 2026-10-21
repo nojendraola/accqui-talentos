@@ -44,6 +44,7 @@ const REWARDS_PAGE_PREFIXES = [
   "/partners",
   "/admin/rewards",
   "/rent-rewards",
+  "/rewards",
   "/discover",
   "/offers-desk",
 ] as const;
@@ -203,6 +204,7 @@ export function productRouteDecision(
     return surface === "rewards" ? { action: "allow" } : { action: "not-found" };
   }
   if (surface === "main") {
+    if (exactOrChild(pathname, "/rewards")) return { action: "allow" };
     if (options.mainRewards !== "redirect") return { action: "allow" };
     // Rewards authority lives on its own origin with its own session cookie.
     // Once that origin is live, the main site must not run Rewards pages or

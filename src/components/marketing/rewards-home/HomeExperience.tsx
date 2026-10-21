@@ -12,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { RentWorld } from "./RentWorld";
 
 export function HomeMotion({
   children,
@@ -73,7 +72,13 @@ export function HomeMotion({
       ref={root}
       data-motion={paused ? "paused" : "playing"}
     >
-      <RentWorld paused={paused} />
+      <div className="rh-world" aria-hidden="true" data-render-state="fallback">
+        <div className="rh-world__fallback">
+          <Logo variant="wordmark" tone="paper" size="xl" asLink={false} />
+          <span>RENT. REWARDED.</span><strong>Your rent.<br />More possibilities.</strong>
+          <span>POINTS → LOCAL REWARDS</span>
+        </div>
+      </div>
       {children}
       <button
         className="rh-motion-toggle"
@@ -117,7 +122,6 @@ export function HomeNavigation() {
         />
         <div className="rh-nav__links">
           <Link href={browserPublicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link>
-          <Link href={browserPublicProductHref("main", "/events")}>Events</Link>
           <Link href="#how-it-works">How it works</Link>
           <Link href={browserPublicProductHref("rewards", "/partners")}>For businesses</Link>
         </div>
@@ -145,9 +149,6 @@ export function HomeNavigation() {
         <div className="rh-mobile-menu" id="rh-mobile-menu">
           <Link href={browserPublicProductHref("rewards", "/rent-rewards")} onClick={() => setOpen(false)}>
             Rent rewards
-          </Link>
-          <Link href={browserPublicProductHref("main", "/events")} onClick={() => setOpen(false)}>
-            Events · £0 booking fee
           </Link>
           <Link href="#how-it-works" onClick={() => setOpen(false)}>
             How it works

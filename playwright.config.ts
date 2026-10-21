@@ -34,11 +34,9 @@ const REWARDS_PREVIEW = !isCI || EXCLUDE_EVENTS;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  // The Events specs need their own server configuration (preview flags, and
-  // for the connected specs a booking service with PostgreSQL). CI runs them in
-  // a dedicated job; the general job sets PLAYWRIGHT_EXCLUDE_EVENTS so they are
-  // not run a second time against a server that cannot serve them.
-  testIgnore: process.env.PLAYWRIGHT_EXCLUDE_EVENTS === "true" ? ["**/events-*.spec.ts"] : [],
+  // The enabled Events website is archived. Keep the old specs recoverable;
+  // website-events-archive.spec.ts is the active production/browser contract.
+  testIgnore: ["**/events-*.spec.ts"],
   // Each test fully self-contained — parallelism is safe and keeps the
   // suite fast as we add more specs.
   fullyParallel: true,
@@ -70,7 +68,7 @@ export default defineConfig({
       name: "chromium",
       // A project-level testIgnore REPLACES the top-level one, so the Events
       // exclusion has to be repeated here.
-      testIgnore: EXCLUDE_EVENTS ? [/rewards-preview\//, /events-.*\.spec\.ts$/] : [/rewards-preview\//],
+      testIgnore: [/rewards-preview\//, /(?:^|\/)events-.*\.spec\.ts$/],
       use: { ...devices["Desktop Chrome"] },
     },
     // Rewards browser journeys run against a second, development-only server

@@ -17,7 +17,7 @@
 // here is evidence that staff administration works end to end — that is
 // tests/e2e/events-staff.spec.ts, against a running service and database.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { zonedInstant, toZonedInput } from "@/lib/events/administration/time";
 
 describe("a door time is a time at the venue", () => {
@@ -131,111 +131,12 @@ describe("artwork object names", () => {
   });
 });
 
-describe("administration availability fails closed", () => {
-  const ORIGINAL = { ...process.env };
-
-  afterEach(() => {
-    for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_SURFACE_ENABLED", "EVENTS_API_BASE_URL",
-      "EVENTS_STAFF_ADMIN", "EVENTS_DEV_STAFF_API_TOKEN", "EVENTS_DEV_ARTWORK_DIR"]) {
-      if (ORIGINAL[key] === undefined) delete (process.env as Record<string, unknown>)[key];
-      else (process.env as Record<string, unknown>)[key] = ORIGINAL[key];
-    }
-  });
-
-  async function mode(env: Record<string, string | undefined>) {
-    for (const [key, value] of Object.entries(env)) {
-      if (value === undefined) delete (process.env as Record<string, unknown>)[key];
-      else (process.env as Record<string, unknown>)[key] = value;
-    }
-    const administration = await import("@/lib/events/administration/server");
-    return administration.administrationMode();
-  }
-
-  const BASE = {
-    NODE_ENV: "development",
-    // Enablement resolves the service URL; the preview flag only permits
-    // sample data. A local preview sets both.
-    EVENTS_SURFACE_ENABLED: "true",
-    EVENTS_PREVIEW_ENABLED: "true",
-    EVENTS_API_BASE_URL: "http://127.0.0.1:8100",
-    EVENTS_DEV_STAFF_API_TOKEN: "t".repeat(40),
-  };
-
-  it("offers individual sign-in when it is asked for", async () => {
-    // The real path: no token involved, each person forwards their own session.
-    expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: "session" })).toBe("session");
-  });
-
-  it("needs no token for the session path", async () => {
-    expect(await mode({
-      ...BASE, EVENTS_STAFF_ADMIN: "session", EVENTS_DEV_STAFF_API_TOKEN: undefined,
-    })).toBe("session");
-  });
-
-  it("offers the shared development token only when that is asked for by name", async () => {
-    expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: "development" })).toBe("development");
-  });
-
-  it("refuses the development mode without a token, rather than falling back", async () => {
-    expect(await mode({
-      ...BASE, EVENTS_STAFF_ADMIN: "development", EVENTS_DEV_STAFF_API_TOKEN: undefined,
-    })).toBe("off");
-    expect(await mode({
-      ...BASE, EVENTS_STAFF_ADMIN: "development", EVENTS_DEV_STAFF_API_TOKEN: "short",
-    })).toBe("off");
-  });
-
-  it("is off unless a mode is named exactly", async () => {
-    // No default switches administration on, and a typo switches it off rather
-    // than picking something.
-    for (const value of [undefined, "", "true", "TRUE", "1", "yes", "Session",
-      "development ", "both", "on"]) {
-      expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: value }), JSON.stringify(value)).toBe("off");
-    }
-  });
-
-  it("is off in a production runtime unless enablement is explicit", async () => {
-    // This used to read "off in production whatever else is set". Hosted
-    // staging is a production BUILD, not the production SITE, and staff
-    // administration has to work there — so the guarantee moved from NODE_ENV
-    // to an explicit flag. It is no weaker: the production website sets no
-    // such flag, so it is still off by default. The service refuses
-    // independently, which is the second of the two guards.
-    for (const named of ["session", "development"]) {
-      expect(await mode({
-        ...BASE, NODE_ENV: "production", EVENTS_SURFACE_ENABLED: undefined,
-        EVENTS_STAFF_ADMIN: named })).toBe("off");
-    }
-  });
-
-  it("works in a production runtime WITH enablement, which is hosted staging", async () => {
-    expect(await mode({
-      ...BASE, NODE_ENV: "production", EVENTS_PREVIEW_ENABLED: undefined,
-      EVENTS_STAFF_ADMIN: "session" })).toBe("session");
-  });
-
-  it("is off without Events enablement, and the preview flag cannot substitute", async () => {
-    expect(await mode({
-      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_STAFF_ADMIN: "session",
-    })).toBe("off");
-    expect(await mode({
-      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_PREVIEW_ENABLED: "true",
-      EVENTS_STAFF_ADMIN: "session",
-    })).toBe("off");
-  });
-
-  it("is off without a service to talk to", async () => {
-    expect(await mode({
-      ...BASE, EVENTS_API_BASE_URL: undefined, EVENTS_STAFF_ADMIN: "session",
-    })).toBe("off");
-  });
-
-  it("switches artwork storage off independently of administration", async () => {
-    // Administration without an artwork directory is a usable state: every
-    // other field still edits, and the screen says upload is off rather than
-    // failing when somebody tries.
-    await mode({ ...BASE, EVENTS_STAFF_ADMIN: "session", EVENTS_DEV_ARTWORK_DIR: undefined });
-    const { artworkStoreAvailable } = await import("@/lib/events/administration/artwork");
-    expect(artworkStoreAvailable()).toBe(false);
+describe("archived website administration", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it.each(["session", "development"])("refuses %s before any backend call", async mode => {
+    vi.stubEnv("EVENTS_SURFACE_ENABLED", "true"); vi.stubEnv("EVENTS_API_BASE_URL", "http://127.0.0.1:8181"); vi.stubEnv("EVENTS_STAFF_ADMIN", mode); vi.stubEnv("EVENTS_DEV_STAFF_API_TOKEN", "synthetic-archive-check-token-00000");
+    const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+    const admin = await import("@/lib/events/administration/server");
+    expect(admin.administrationMode()).toBe("off"); await expect(admin.staffCall("events", { method: "POST" })).rejects.toMatchObject({ code: "administration_unavailable" }); expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -24,13 +24,12 @@ export function authShellContext(surface: ProductSurface, nextPath: string) {
     sideLabel: business ? "BUSINESS TOOLS" : "REWARDS TOOLS", sideTitle: "A", sideDescription: "Accqui workspace", sideSmall: "Access depends on your role",
     note: "Workspace access is checked separately after sign-in.", kicker: "Your Accqui workspace account", rewards: false,
   };
-  const events = surface === "main" && navigationPathInFamily(nextPath, "/app/events");
   return {
-    home: events ? "/events" : productHome(surface), homeLabel: events ? "Accqui Events" : surface === "rewards" ? "Accqui Rent Rewards" : "Accqui",
-    eyebrow: "Rent rewards + events", title: "Your rent.", emphasis: "More possibilities.",
-    description: "Earn points on eligible rent, use them with local partners and put them towards event tickets—with £0 Accqui booking fees.",
+    home: productHome(surface), homeLabel: surface === "rewards" ? "Accqui Rent Rewards" : "Accqui",
+    eyebrow: "Rent rewards", title: "Your rent.", emphasis: "More possibilities.",
+    description: "Earn points on eligible confirmed rent and explore local rewards, subject to verification and feature availability.",
     cardLabel: "MEMBER", cardSmall: "Rent status", cardTitle: "Points confirmed",
-    sideLabel: "EVENT BOOKING", sideTitle: "0", sideDescription: "Accqui booking fee", sideSmall: "Ticket price still applies",
-    note: "Points are for eligible rewards and tickets, not cash withdrawal.", kicker: "Your Accqui account", rewards: true,
+    sideLabel: "LOCAL REWARDS", sideTitle: "A", sideDescription: "Your Accqui rewards", sideSmall: "Check eligibility and offer terms",
+    note: "Points are for eligible rewards, not cash withdrawal.", kicker: "Your Accqui account", rewards: true,
   };
 }

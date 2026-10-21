@@ -1,16 +1,14 @@
-// The "can this phone reopen the scanner offline" check reads the cache the
-// service worker writes. The worker is a static public file and cannot import
-// this module, so the two copies of the cache name, page key and asset rule are
-// compared here. Browser behaviour itself is covered by the connected e2e specs.
+// Retained pure offline-shell helpers are checked against the explicitly archived
+// original worker. The served retirement worker has a separate current contract below.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SHELL_ASSET_PATTERN, SHELL_CACHE, SHELL_PAGE, referencedAssets } from "@/lib/events/scanner/offline-shell";
 
-const worker = readFileSync(join(process.cwd(), "public/scanner-sw.js"), "utf8");
+const worker = readFileSync(join(process.cwd(), "docs/archive/events-website/scanner-sw.js"), "utf8");
 
-describe("offline shell check matches the scanner service worker", () => {
+describe("retained offline shell helper matches the archived worker", () => {
   it("uses the same cache name and page key", () => {
     expect(worker).toContain(`const CACHE = "${SHELL_CACHE}";`);
     expect(worker).toContain(`const PAGE_KEY = "${SHELL_PAGE}";`);
@@ -40,4 +38,10 @@ describe("referencedAssets", () => {
   it("returns nothing for a page without static assets", () => {
     expect(referencedAssets("<html><body>offline</body></html>")).toEqual([]);
   });
+});
+
+it("served retirement worker unregisters without erasing scanner records", () => {
+  const retirement = readFileSync(join(process.cwd(), "public/scanner-sw.js"), "utf8");
+  expect(retirement).toContain("self.registration.unregister()"); expect(retirement).toContain("status: 404");
+  expect(retirement).not.toMatch(/caches\.|indexedDB|deleteDatabase|\.delete\(/);
 });

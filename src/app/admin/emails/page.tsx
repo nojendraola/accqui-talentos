@@ -78,6 +78,7 @@ async function panel<T>(operation: Promise<T>): Promise<{ data: T | null; error:
 
 /** Friendly template name where we know the key; the raw key otherwise. */
 function templateName(key: string): string {
+  if (key === "events-tickets") return "Archived purchase message";
   const t = (EMAIL_TEMPLATES as Record<string, { name: string } | undefined>)[
     key
   ];
@@ -138,6 +139,7 @@ function EntityCell({
       </Link>
     );
   }
+  if (entityType === "events_order") return <span className="text-[var(--brand-gray-admin)]">Archived purchase</span>;
   if (entityType) {
     return <span className="text-[var(--brand-gray-admin)]">{entityType}</span>;
   }
@@ -149,7 +151,7 @@ function TemplateCell({ templateKey }: { templateKey: string }) {
   return (
     <div className="min-w-0">
       <p className="text-[var(--brand-ink-admin)]">{name}</p>
-      {name !== templateKey && (
+      {templateKey !== "events-tickets" && name !== templateKey && (
         <p className="mt-0.5 font-mono text-[11px] text-[var(--brand-gray-admin)]">
           {templateKey}
         </p>

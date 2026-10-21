@@ -80,6 +80,7 @@ export async function saveTemplateOverrideAction(
     htmlBody?: string;
   },
 ): Promise<SaveResult> {
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -155,6 +156,7 @@ export async function saveTemplateOverrideAction(
 export async function resetTemplateOverrideAction(
   rawKey: string,
 ): Promise<SaveResult> {
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -195,6 +197,7 @@ export async function toggleTemplateDisabledAction(
   rawKey: string,
   disable: boolean,
 ): Promise<SaveResult> {
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -256,6 +259,7 @@ export async function sendTestEmailAction(
   if (marketingSurface(process.env) !== "legacy") {
     return { ok: false, message: "Test emails are unavailable on this product surface." };
   }
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -339,6 +343,7 @@ export async function previewWithOverridesAction(
   | { ok: true; subject: string; text: string; html: string; disabled: boolean }
   | { ok: false; message: string }
 > {
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -365,6 +370,7 @@ export async function previewWithDraftAction(
   | { ok: true; subject: string; text: string; html: string }
   | { ok: false; message: string }
 > {
+  if (rawKey === "events-tickets") return { ok: false, message: "Unknown template." };
   await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };

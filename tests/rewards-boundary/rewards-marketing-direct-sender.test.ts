@@ -44,12 +44,16 @@ describe("direct sender shares marketing authority (mocked provider, no sending/
     await expect(sendWaitlistWelcome(recipient)).rejects.toThrow("not permitted");
     expect(mocks.provider).not.toHaveBeenCalled(); expect(mocks.construct).not.toHaveBeenCalled();
   });
-  it("essential ticket/voucher/account messages remain independent", async () => {
-    for (const key of ["events-tickets", "offer-vouchers", "password-reset", "verify-email"] as const) {
+  it("essential voucher/account messages remain independent", async () => {
+    for (const key of ["offer-vouchers", "password-reset", "verify-email"] as const) {
       expect(await sendByTemplateKey(key, recipient, {})).toBe("sent");
     }
-    expect(mocks.provider).toHaveBeenCalledTimes(4);
+    expect(mocks.provider).toHaveBeenCalledTimes(3);
     expect(mocks.record.mock.calls.every(([record]) => record.status === "sent")).toBe(true);
+  });
+  it("the archived ticket template stops before rendering, logging or provider construction", async () => {
+    expect(await sendTemplateWithResult("events-tickets", recipient, {})).toEqual({ outcome: "skipped", reason: "disabled" });
+    expect(mocks.render).not.toHaveBeenCalled(); expect(mocks.record).not.toHaveBeenCalled(); expect(mocks.construct).not.toHaveBeenCalled(); expect(mocks.provider).not.toHaveBeenCalled();
   });
   it("Careers direct sender retains legacy behaviour", async () => {
     vi.stubEnv("ACCQUI_PRODUCT_SURFACE", "careers"); vi.stubEnv("NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE", "careers");

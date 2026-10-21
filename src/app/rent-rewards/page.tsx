@@ -42,7 +42,7 @@ export default async function RentRewardsLanding() {
     <CatalogueRefresh />
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link aria-current="page" href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
+      <div className="market-nav__links"><Link aria-current="page" href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
       <div className="market-nav__actions"><Link href={publicProductHref("rewards", "/auth/signin?next=/app/discover")}>Sign in</Link><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signup?next=/app/rent")}>Join free</Link></div>
     </nav>
 

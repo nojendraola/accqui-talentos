@@ -1,3 +1,4 @@
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 // POST /api/internal/events-ticket-delivery — send ONE ticket email.
 //
 // The Events booking service is a separate process with a single runtime
@@ -66,6 +67,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TICKET_CREDENTIAL = /^ACQT1\.(?:DEV|PRD)\.(?:dev|prd)-[0-9a-f]{16}\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{86}$/;
 
 export async function POST(request: Request) {
+  if (!isEventsSurfaceEnabled()) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   const expected = process.env.EVENTS_MAIL_INTERNAL_TOKEN?.trim();
   const enabled = process.env.EVENTS_MAIL_ENABLED === "true";
   if (!expected || expected.length < 24 || !enabled) {

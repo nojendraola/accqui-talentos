@@ -49,7 +49,7 @@ export default async function PublicPartnerPage({ params }: Props) {
     <CatalogueRefresh />
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
+      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
       <div className="market-nav__actions"><Link href={memberHref}>Sign in</Link><Link className="market-button market-button--ink" href={publicProductHref("rewards", partner ? `/auth/signup?next=${encodeURIComponent(`/app/partner/${partner.id}`)}` : "/auth/signup?next=/app/rent")}>Join free</Link></div>
     </nav>
     <div className="market-partner-page">

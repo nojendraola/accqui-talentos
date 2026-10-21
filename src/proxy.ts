@@ -17,6 +17,8 @@ import { supabaseWebSessionStore } from "@/lib/supabase/web-session-store";
 import { isMemberConsentFlowEnabled, memberConsentReturnPath } from "@/lib/rewards/consent-flow";
 import { NAVIGATION_RETURN_PATH_HEADER, navigationReturnPath } from "@/lib/auth/navigation-return";
 
+import { isArchivedEventsImageUrl, isArchivedEventsWebsitePath } from "@/lib/events/website-archive";
+
 const MEMBER_PREFERENCES_PATH_HEADER = "x-accqui-member-preferences-path";
 
 /** Navigation only. No raw query, identity or client header is trusted here. */
@@ -35,6 +37,23 @@ function preferencesReturnPath(request: NextRequest): string | null {
 // always see a valid session. Required by @supabase/ssr.
 // (Next.js 15 renamed `middleware` → `proxy`.)
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const imageUrl = pathname.startsWith("/_next/image") ? request.nextUrl.searchParams.get("url") : null;
+  if (isArchivedEventsWebsitePath(pathname)
+    || (imageUrl !== null && isArchivedEventsImageUrl(imageUrl, request.nextUrl.origin))) {
+    return NextResponse.json({ error: "not_found" }, { status: 404,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  }
+  // Existing scanner installations receive only the retirement worker, without auth.
+  if (pathname === "/scanner-sw.js") {
+    const response = NextResponse.next();
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("X-Robots-Tag", "noindex");
+    return response;
+  }
+  // Preserve the previous static-asset exclusions after the archive decision.
+  if (/^\/(?:_next\/static|_next\/image|favicon\.ico)/.test(pathname)
+    || /\.(?:svg|png|jpg|jpeg|gif|webp|html)$/.test(pathname)) return NextResponse.next();
   const surface = assertProductSurfaceConfiguration(process.env);
   const route = productRouteDecision(surface, request.nextUrl.pathname, {
     mainRewards: mainRewardsRoutes(process.env),
@@ -168,11 +187,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    // Run on all paths except static assets and image optimisation. `.html`
-    // is excluded so static files served from public/ (e.g. Google's
-    // site-verification file, which must stay reachable permanently) never go
-    // through session-refresh logic.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|html)$).*)",
-  ],
+  // Include static posters and extension-shaped nested URLs in the archive check.
+  matcher: ["/:path*"],
 };

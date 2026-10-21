@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ identity: vi.fn(), bootstrap: vi.fn() }));
-vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "archivo" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "archivo" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -102,7 +102,7 @@ describe("recovery navigation through actual auth page and form markup", () => {
   });
   it("keeps the current Rewards design/copy and chooses partner context for business tasks", async () => {
     const renter = renderToStaticMarkup(await ForgotPage({ searchParams: Promise.resolve({ next: "/app/rent" }) }));
-    expect(renter).toContain("Points are for eligible rewards and tickets, not cash withdrawal.");
+    expect(renter).toContain("Points are for eligible rewards, not cash withdrawal.");
     expect(renter).toContain('href="/rent-rewards"');
     const business = renderToStaticMarkup(await ForgotPage({ searchParams: Promise.resolve({ next }) }));
     expect(business).toContain("Your business workspace");

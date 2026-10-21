@@ -51,6 +51,7 @@ interface ServiceEvent {
 }
 
 export function eventsApiBaseUrl(): string | null {
+  if (!isEventsSurfaceEnabled()) return null;
   const raw = process.env.EVENTS_API_BASE_URL?.trim();
   // Enablement, not preview: a hosted staging runtime is a production BUILD
   // and must still reach the real service. Sample data stays behind

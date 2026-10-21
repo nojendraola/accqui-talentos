@@ -63,8 +63,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: "https://example.com"
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"
       SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
-      # Events specs run in the `events` job below, with the server configuration
-      # they need. Without this they 404 here (no preview flag) and fail.
+      # The current archive checks also run here; old enabled-Events browser specs
+      # are retained as source and excluded permanently in Playwright config.
       PLAYWRIGHT_EXCLUDE_EVENTS: "true"
 
     steps:
@@ -78,6 +78,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
+        id: root_install
         run: npm ci
 
       - name: Audit application and worker dependencies
@@ -105,21 +106,26 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Lint
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npm run lint
 
       - name: Banned lexicon (trust gate)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         # "Truth before marketing … words that fail it don't ship" — the
         # homepage makes this claim, so the check must be a CI gate, not a
         # manual practice. See scripts/banned-lexicon.sh.
         run: bash scripts/banned-lexicon.sh
 
       - name: Typecheck (app)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npx tsc --noEmit
 
       - name: Typecheck (tests/e2e)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npx tsc --noEmit -p tests/e2e/tsconfig.json
 
       - name: Unit tests
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         # The only automated coverage of the property-domain predicates —
         # occupancy overlap, inspection access, capture-gate accuracy,
         # derivative access. No browser, no services, no secrets, ~2s. It runs
@@ -134,13 +140,23 @@ jobs:
         run: npm run test:unit
 
       - name: Rewards boundary contracts
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npm run test:rewards-boundary
 
       - name: Isolated Rewards web build contract (no cloud access)
-        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
+        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs scripts/ci/archive-public-catalogue-fixture.test.mjs
 
       - name: Build
         run: npm run build
+
+      - name: Prepare CI-only public catalogue TLS fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/archive-catalogue-fixture"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$RUNNER_TEMP/archive-catalogue-fixture/key.pem" \
+            -out "$RUNNER_TEMP/archive-catalogue-fixture/cert.pem"
 
       - name: Run Playwright tests
         # PR162's first signed-out admin request timed out on the dev server.
@@ -148,6 +164,11 @@ jobs:
         # the authentication request budget or be mistaken for live latency.
         # The separate Rewards design-preview server stays development-only.
         env:
+          # Synthetic, read-only empty catalogue on this job's loopback only.
+          REWARDS_API_BASE_URL: "https://127.0.0.1:8182"
+          ARCHIVE_CATALOGUE_CERT_PATH: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
+          ARCHIVE_CATALOGUE_KEY_PATH: "${{ runner.temp }}/archive-catalogue-fixture/key.pem"
+          NODE_EXTRA_CA_CERTS: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
           PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: npm run test:e2e
 
@@ -168,18 +189,10 @@ jobs:
           path: test-results/
           retention-days: 14
 
-  # ── Events ticketing ────────────────────────────────────────────────────────
-  # Development-only surface, tested with the configuration it actually needs:
-  #   1. the booking service's own tests against real PostgreSQL 16, including
-  #      the restricted-role suite (login roles in ticketing_api/ticketing_worker);
-  #   2. the customer journey in SAMPLE mode (preview flags, no service);
-  #   3. payment and ticket specs in CONNECTED mode: booking service + recovery
-  #      worker running as the restricted roles, the DEVELOPMENT payment
-  #      simulator and DEVELOPMENT ticket issuance.
-  # No Stripe key and no secret of any kind is used. events-pay-button.spec.ts
-  # needs a Stripe TEST key and is run locally only (docs/LOCAL_STRIPE_HANDOFF.md).
+  # Retained booking-service PostgreSQL acceptance plus current archived website
+  # acceptance. No website booking worker, signing key or payment simulator starts.
   events:
-    name: Events service, journey (sample) and payments/tickets (connected)
+    name: Events service and archived website contract
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -247,160 +260,38 @@ jobs:
           TEST_WORKER_DATABASE_URL: "postgresql://ticketing_worker_local@127.0.0.1:5432/events_ci_test"
         run: npm test
 
-      - name: Customer journey, sample mode
+      - name: Prepare CI-only public catalogue TLS fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/archive-catalogue-fixture"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$RUNNER_TEMP/archive-catalogue-fixture/key.pem" \
+            -out "$RUNNER_TEMP/archive-catalogue-fixture/cert.pem"
+
+      - name: Archived website, production build
         env:
+          # Synthetic, read-only empty catalogue on this job's loopback only.
+          REWARDS_API_BASE_URL: "https://127.0.0.1:8182"
+          ARCHIVE_CATALOGUE_CERT_PATH: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
+          ARCHIVE_CATALOGUE_KEY_PATH: "${{ runner.temp }}/archive-catalogue-fixture/key.pem"
+          NODE_EXTRA_CA_CERTS: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
           EVENTS_PREVIEW_ENABLED: "true"
           EVENTS_SURFACE_ENABLED: "true"
-          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
-        run: |
-          bash scripts/ci/wait-port-free.sh 3000
-          npx playwright test events-journey
-
-      - name: Start booking service and worker (restricted roles, development seams)
-        env:
-          ACCQUI_LOCAL_DIR: ${{ runner.temp }}/accqui
-        run: |
-          local/bin/04-ticket-key.sh > /dev/null
-          cat > "$RUNNER_TEMP/events.env" <<ENV
-          PORT=8100
-          NODE_ENV=development
-          EVENTS_DEV_STAFF_AUTH=true
-          EVENTS_DEV_STAFF_TOKEN=ci-local-staff-token-not-a-secret-0001
-          EVENTS_DEV_MEMBER_AUTH=true
-          EVENTS_DEV_REWARDS_ADAPTER=true
-          EVENTS_DEV_REWARDS_SEED_POINTS=2470
-          EVENTS_DEV_PAYMENTS=true
-          EVENTS_DEV_PAYMENTS_WEBHOOK_SECRET=whsec_development_only
-          EVENTS_DEV_TICKET_ISSUANCE=true
-          EVENTS_DEV_TICKET_SIGNING_KEY_FILE=$ACCQUI_LOCAL_DIR/keys/ticket-signing-development.pem
-          EVENTS_DEV_MAIL_CAPTURE_DIR=$ACCQUI_LOCAL_DIR/mail
-          EVENTS_DEV_EVENT_STAFF_AUTH=true
-          EVENTS_DEV_SCANNER=true
-          EVENTS_DEV_SCANNER_CHECKOUT_WINDOW_SECONDS=5
-          EVENTS_DEV_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START=2592000
-          EVENTS_DEV_SCANNER_PACK_GRACE_AFTER_END_SECONDS=7200
-          ENV
-          set -a; . "$RUNNER_TEMP/events.env"; set +a
-          ( cd services/events-ticketing && DATABASE_URL="postgresql://ticketing_api_local@127.0.0.1:5432/events_ci_dev" \
-              nohup node src/index.js > "$RUNNER_TEMP/events.log" 2>&1 & )
-          ( cd services/events-ticketing && DATABASE_URL="postgresql://ticketing_worker_local@127.0.0.1:5432/events_ci_dev" \
-              EVENTS_WORKER_INTERVAL_MS=1000 nohup node src/worker.js > "$RUNNER_TEMP/worker.log" 2>&1 & )
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8100/health/ready && break; sleep 1; done
-          head -1 "$RUNNER_TEMP/events.log"
-          local/bin/03-seed.sh
-
-      - name: Payments and tickets, connected mode (development simulator)
-        env:
-          EVENTS_PREVIEW_ENABLED: "true"
-          EVENTS_SURFACE_ENABLED: "true"
-          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
-          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
-          # The development identity, NAMED. Nobody signs in during these tests,
-          # and the website no longer books as a default development member when
-          # a session is absent: a booking made as somebody nobody chose is a
-          # booking nobody authorised. So this job says who it is.
-          EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
-          EVENTS_E2E_TICKETS: "true"
-          # events-payment-after-close.spec.ts creates its own event (closing
-          # the shared seeded one would break the other payment specs).
-          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
-        run: |
-          bash scripts/ci/wait-port-free.sh 3000
-          # The sample journey immediately above starts Next with fixture-only
-          # environment variables. Reusing its dev output under a second Next
-          # process can leave the optional /app catch-all ahead of the specific
-          # Events routes, so a deep checkout URL renders /app instead. A fresh
-          # dev manifest is required when the catalogue authority changes.
-          rm -rf .next/dev
-          npx playwright test events-payment events-tickets
-
-      - name: Staff event administration, connected mode
-        env:
-          EVENTS_PREVIEW_ENABLED: "true"
-          EVENTS_SURFACE_ENABLED: "true"
-          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
-          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
-          EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
-          # "development" means a shared token stands in for a person, because
-          # this job runs no identity provider. It is not a person, holds no
-          # grant, and the service cannot construct its authorizer in production.
-          # The individual sign-in path ("session") is covered by the service
-          # suite against a real database, and by the staff identity specs.
+          EVENTS_API_BASE_URL: "http://127.0.0.1:8181"
           EVENTS_STAFF_ADMIN: "development"
-          EVENTS_DEV_STAFF_API_TOKEN: "ci-local-staff-token-not-a-secret-0001"
-          EVENTS_DEV_STAFF_ACTOR: "dev:local-operator"
-          # The development stand-in for Cloud Storage. A directory, not a
-          # bucket; nothing here proves hosted artwork storage works.
-          EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
-          # Selects the development artwork adapter. Without it the upload
-          # control never renders and both artwork tests SKIP, silently.
-          EVENTS_ARTWORK_STORE: "development"
-          EVENTS_E2E_STAFF: "true"
-        run: |
-          bash scripts/ci/wait-port-free.sh 3000
-          # This server enables the staff route tree that the preceding
-          # customer-only server did not compile. Do not reuse its route
-          # manifest or valid staff URLs can resolve as the public 404 page.
-          rm -rf .next/dev
-          npx playwright test events-staff
-
-      # Offline scanner: prepare online, scan offline, refuse repeats across an
-      # offline reload, synchronise exactly once; camera (Chromium fake camera),
-      # manual reference, a two-tab race and controlled handover. Desktop
-      # Chromium, NOT a phone. Timing is development configuration.
-      - name: Offline scanner, connected mode (development timing)
-        env:
-          EVENTS_PREVIEW_ENABLED: "true"
-          EVENTS_SURFACE_ENABLED: "true"
-          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
-          # "development" means a configured reference stands in for a person,
-          # because this job runs no identity provider. The individual sign-in
-          # path ("session") is covered by the service suite against a real
-          # database (test/door-identity.test.js).
+          EVENTS_DEV_STAFF_API_TOKEN: "ci-archive-placeholder-not-a-secret"
           EVENTS_EVENT_STAFF_AUTH: "development"
-          EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager"
-          NEXT_PUBLIC_EVENTS_SCANNER_ACCEPT_DEV_KEYS: "true"
-          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
-          EVENTS_E2E_SCANNER: "true"
-          SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
-          # The server's request log, so a slow first compile is visible.
-          PLAYWRIGHT_SERVER_LOG: "true"
-        run: |
-          bash scripts/ci/wait-port-free.sh 3000
-          # Scanner enablement changes the route tree again. Each distinct
-          # server authority gets its own freshly generated dev manifest.
-          rm -rf .next/dev
-          npx playwright test events-scanner-offline
-
-      # The camera's QR decoder offline, against a PRODUCTION build. The dev
-      # server references every chunk up front, so this failure cannot happen
-      # there: on a real iPhone the badge said "Offline ready", and the first
-      # offline camera use failed to load the on-demand jsQR chunk. The trust
-      # domain setting is the staging build's, because a production scanner
-      # otherwise rejects development-signed packs.
-      - name: Offline camera decoder, production build
-        env:
-          EVENTS_PREVIEW_ENABLED: "true"
-          EVENTS_SURFACE_ENABLED: "true"
-          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
-          EVENTS_EVENT_STAFF_AUTH: "development"
-          EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager"
-          NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN: "DEVELOPMENT"
-          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
-          EVENTS_E2E_SCANNER: "true"
-          SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
+          EVENTS_DEV_EVENT_STAFF_REF: "dev:archive-check"
+          EVENTS_DEV_MEMBER_REF: "dev:archive-check"
+          EVENTS_ARTWORK_STORE: "gcs"
+          EVENTS_MAIL_ENABLED: "true"
+          EVENTS_MAIL_INTERNAL_TOKEN: "ci-archive-placeholder-not-a-secret"
+          EVENTS_GUEST_CHECKOUT_TOKEN: "ci-archive-placeholder-not-a-secret"
           PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
-          # The dev-server steps above leave generated types in .next/dev, and
-          # `next build` type-checks them. A dev server stopped mid-write left a
-          # truncated validator.ts that failed this build (TS1128). Build clean.
-          rm -rf .next
-          # Match the production Dockerfile's compiler. Pinned Next 16.3.8's
-          # Turbopack Google-font resolver fails before the camera tests; keep
-          # the real production build and both offline decoder assertions.
           npx next build --webpack
-          npx playwright test events-scanner-offline.spec.ts -g "first time the camera opens|fails its check"
+          npx playwright test website-events-archive.spec.ts --project=chromium
 
       - name: Service logs
         if: always()

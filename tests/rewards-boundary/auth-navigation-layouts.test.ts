@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ identity: vi.fn(), headers: vi.fn(), authority: vi.fn(), profile: vi.fn(), member: vi.fn(), overview: vi.fn(), paused: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`); } }));
-vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "archivo" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "archivo" }) }));
 vi.mock("@/lib/auth/current-browser-identity", () => ({ currentBrowserIdentity: mocks.identity }));
 vi.mock("@/lib/rewards/partner-access", () => ({ getAdminPartnerAccessSummary: mocks.authority }));
 vi.mock("@/lib/rewards/gateway", () => ({ getRewardsMemberProfile: mocks.member, isVisitCheckInEnabled: () => false }));

@@ -17,7 +17,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
 import { customerAccessToken, ensureRewardsMembership, RewardsGatewayError } from "@/lib/rewards/gateway";
-import { PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
+import { isEventsSurfaceEnabled, PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
 
 export interface ReservationLine {
   readonly ordinal: number;
@@ -160,6 +160,7 @@ export function developmentMemberRef(): string | null {
  * demotion from "signed in" to "some development member".
  */
 export async function customerHeaders(): Promise<Record<string, string>> {
+  if (!isEventsSurfaceEnabled()) throw new ReservationRefused("service_unavailable", "This purchase is unavailable.");
   const developmentRef = developmentMemberRef();
   if (developmentRef) return { "x-accqui-member-ref": developmentRef };
   try {

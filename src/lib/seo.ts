@@ -94,7 +94,7 @@ export function organizationLD(): OrgLD {
     email: "hello@accqui.com",
     logo: `${origin}/icon-512.png`,
     description:
-      "Rent Rewards and local experiences, built carefully for renters in the UK.",
+      "Rental reviews, renter stories and practical tools, built carefully for renters in the UK.",
     foundingDate: "2026",
     foundingLocation: { "@type": "Place", name: "London, United Kingdom" },
   };

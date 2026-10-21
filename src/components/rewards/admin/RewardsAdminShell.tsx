@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, Building2, CalendarDays, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Building2, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { REWARDS_WORKSPACE_NAV, rewardsWorkspaceNavigation, workspaceDestination } from "@/lib/rewards/admin-workspace-nav";
 
@@ -24,7 +24,6 @@ const icons: Record<(typeof REWARDS_WORKSPACE_NAV)[number]["href"], LucideIcon> 
   "/admin/rewards/campaigns": Mail,
   "/admin/rewards/referral-rules": Users,
   "/admin/rewards/members": Users,
-  "/admin/rewards/events": CalendarDays,
   "/admin/rewards/messages": Mail,
   "/admin/rewards/audit": ShieldCheck,
   "/admin/rewards/economics": Settings2,

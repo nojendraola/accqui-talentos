@@ -24,5 +24,5 @@ export default async function MemberPreferencesPage({ searchParams }: {
     return <section className="rewards-evidence-history"><h1>Your choices</h1><p role="alert">Your current documents and choices could not be loaded. No preference was changed.</p><Link href="/support">Get help</Link></section>;
   }
   if (mode === "onboarding" && snapshot.choices.termsAccepted && snapshot.choices.privacyAcknowledged) redirect(next);
-  return <><div className="rewards-page-head"><div><span>Your account, your choice</span><h1>{mode === "onboarding" ? "Before you continue" : "Email preferences"}</h1><p>Promotional emails are optional. Necessary account and ticket messages remain separate.</p></div></div><MemberConsentForm mode={mode} snapshot={snapshot} next={next} /></>;
+  return <><div className="rewards-page-head"><div><span>Your account, your choice</span><h1>{mode === "onboarding" ? "Before you continue" : "Email preferences"}</h1><p>Promotional emails are optional. Necessary account and service messages remain separate.</p></div></div><MemberConsentForm mode={mode} snapshot={snapshot} next={next} /></>;
 }

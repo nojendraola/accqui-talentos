@@ -1,21 +1,22 @@
 import { publicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import {
   ArrowDown,
   ArrowRight,
   Check,
   LockKeyhole,
-  Ticket,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { HomepageEvents } from "./HomepageEvents";
-import { HomeMotion, HomeNavigation, TicketExample } from "./HomeExperience";
+import { HomeMotion, HomeNavigation } from "./HomeExperience";
 
-const archivo = Archivo({
-  subsets: ["latin"],
-  display: "swap",
+const archivo = localFont({
+  src: "../../../app/fonts/archivo/Archivo-Variable.ttf",
   variable: "--font-accqui-home",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 const faqs = [
@@ -25,19 +26,11 @@ const faqs = [
   ],
   [
     "Is Accqui free to join?",
-    "Yes. Renters do not pay to join, earn Accqui Points or use an eligible reward. Accqui also charges £0 in event booking fees.",
+    "Yes. Renters do not pay to join, earn Accqui Points or use an eligible reward.",
   ],
   [
     "What if a parent or housemate pays the rent?",
     "You may still be eligible. We can consider rent paid through a housemate, by a parent or sponsor, or directly to student accommodation. We may ask for evidence connecting your share to the rental period and payment.",
-  ],
-  [
-    "How do points work with event tickets?",
-    "Ticket points are available only where a published event and its checkout explicitly offer them. If enabled, apply confirmed, available points and review the accepted saving and final cash price before confirming. Each event has its own minimum cash price. The ticket illustration is an example, not a promise of availability for any event.",
-  ],
-  [
-    "Are booking fees really £0?",
-    "Yes. Accqui adds no booking fee. Any points saving applies only where offered and accepted at checkout. You do not need to use points to get the £0 Accqui booking fee.",
   ],
   [
     "Do I need to connect my bank account?",
@@ -74,8 +67,8 @@ export function RewardsEventsHomepage() {
             </p>
             <p className="rh-hero__detail">
               Earn points from eligible confirmed rent when available in your
-              account. Explore local offers and published events; ticket points
-              apply only where offered at checkout.
+              account. Explore local offers and check each reward’s eligibility,
+              terms and availability before using it.
             </p>
             <div className="rh-actions">
               <Link className="rh-button" href={publicProductHref("rewards", "/auth/signup?next=/app")}>
@@ -154,8 +147,7 @@ export function RewardsEventsHomepage() {
                   <h3>Spend points on a little more life.</h3>
                   <p>
                     Check each offer’s terms and availability in your account.
-                    Ticket points apply only where a published event and its
-                    checkout offer them.
+                    Use only the rewards currently available to you.
                   </p>
                 </div>
               </li>
@@ -187,12 +179,11 @@ export function RewardsEventsHomepage() {
               <span>To being there.</span>
             </h2>
             <p>
-              That night you talked about. The plans that finally leave the
-              group chat. Where ticket points are offered at checkout, see any
-              accepted saving before you pay.
+              Discover independent places and everyday offers. Check the
+              current terms in your account before using a reward.
             </p>
-            <Link className="rh-inline-cta" href="#events">
-              And the booking fee? <ArrowDown size={18} aria-hidden="true" />
+            <Link className="rh-inline-cta" href="#local-rewards">
+              Find your next local reward <ArrowDown size={18} aria-hidden="true" />
             </Link>
             <div className="rh-reward-routes">
               <span>Or keep it closer to home.</span>
@@ -213,59 +204,8 @@ export function RewardsEventsHomepage() {
         </section>
 
         <section
-          className="rh-events"
-          id="events"
-          data-world-stage="3"
-          aria-labelledby="events-heading"
-        >
-          <div className="rh-events__topline">
-            <span>ACCQUI EVENTS</span>
-            <span>LESS AT CHECKOUT. MORE TO LOOK FORWARD TO.</span>
-          </div>
-          <div className="rh-events__intro rh-section">
-            <div className="rh-events__copy" data-reveal>
-              <p className="rh-fee-question">
-                Your ticket price.
-                <br />
-                <span>No Accqui booking fee.</span>
-              </p>
-              <h2 id="events-heading">Why pay a booking fee?</h2>
-              <p className="rh-events__zero">
-                <span>
-                  With Accqui,
-                  <br />
-                  it’s
-                </span>
-                <strong>
-                  £0<span>.</span>
-                </strong>
-              </p>
-              <p className="rh-events__description">
-                Pay for the ticket, with £0 Accqui booking fee. Points can
-                reduce the price only where offered and accepted at checkout.
-              </p>
-              <Link className="rh-button rh-button--mint" href={publicProductHref("main", "/events")}>
-                Explore events <ArrowRight size={18} aria-hidden="true" />
-              </Link>
-              <span className="rh-events__note">
-                £0 Accqui booking fee. With or without points.
-              </span>
-            </div>
-            <TicketExample />
-          </div>
-          <div className="rh-events__catalogue rh-section" data-reveal>
-            <div className="rh-catalogue-heading">
-              <h3>What’s on.</h3>
-              <Link href={publicProductHref("main", "/events")}>
-                All events <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-            </div>
-            <HomepageEvents />
-          </div>
-        </section>
-
-        <section
           className="rh-section rh-local"
+          id="local-rewards"
           aria-labelledby="local-heading"
         >
           <p className="rh-kicker">And closer to home</p>
@@ -326,13 +266,12 @@ export function RewardsEventsHomepage() {
                 </div>
               </article>
               <article>
-                <Ticket size={20} aria-hidden="true" />
+                <Check size={20} aria-hidden="true" />
                 <div>
-                  <h3>No guessing at checkout.</h3>
+                  <h3>Clear reward conditions.</h3>
                   <p>
-                    See the ticket price and final cash amount before you book.
-                    Points savings apply only where checkout offers and accepts
-                    them.
+                    Check the offer’s eligibility, terms and availability in your
+                    account. A displayed offer alone does not establish entitlement.
                   </p>
                 </div>
               </article>
@@ -391,7 +330,7 @@ export function RewardsEventsHomepage() {
           </div>
         </section>
         <div className="rh-partners">
-          <p>Own a local business or organise events?</p>
+          <p>Own a local business?</p>
           <Link className="rh-inline-cta" href={publicProductHref("rewards", "/partners")}>
             Let’s work together <ArrowRight size={18} aria-hidden="true" />
           </Link>
@@ -412,7 +351,6 @@ export function RewardsEventsHomepage() {
             <h2>For renters</h2>
             <Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link>
             <Link href={publicProductHref("rewards", "/rent-rewards#live-rewards")}>Local rewards</Link>
-            <Link href={publicProductHref("main", "/events")}>Events</Link>
           </div>
           <div>
             <h2>Accqui</h2>
@@ -432,13 +370,6 @@ export function RewardsEventsHomepage() {
         </div>
         <div className="rh-footer__bottom">
           <span>© {new Date().getFullYear()} Accqui Ltd.</span>
-          <a
-            href="https://www.pexels.com/photo/people-in-a-concert-during-night-time-11556737/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Photography: Zachary DeBottis / Pexels
-          </a>
           <a href="#rh-hero-title">Back to top ↑</a>
         </div>
       </footer>
