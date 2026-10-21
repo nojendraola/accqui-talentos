@@ -6,7 +6,7 @@ test.describe("public navigation recovery in the actual Next application", () =>
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Let’s find your next stop." })).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
-    await expect(page.getByRole("link", { name: "Explore events" })).toHaveAttribute("href", "/events");
+    await expect(page.getByRole("link", { name: "Explore events" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support");
   });
 

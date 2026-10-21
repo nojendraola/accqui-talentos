@@ -3,7 +3,7 @@
 // Verifies the Phase 1 fix (homepage NAV had no Sign-in link before) and the
 // Phase 5 fix (form inputs get aria-invalid on validation failure).
 //
-// The canonical marketing homepage lives at `/`; its sign-in entry targets
+// The Rewards feature page lives at `/rewards`; its sign-in entry targets
 // the isolated Rewards host with `/app` as the return destination. Returning
 // applicants use the local Careers entry with `/portal` as the destination.
 //
@@ -14,13 +14,13 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Sign-in entry and form validation", () => {
-  test("marketing homepage loads", async ({ page }) => {
-    await page.goto("/");
+  test("Rewards feature page loads", async ({ page }) => {
+    await page.goto("/rewards");
     await expect(page.locator(".rewards-home")).toBeVisible();
   });
 
-  test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
-    await page.goto("/");
+  test('"Sign in" link exists in the Rewards feature page nav', async ({ page }) => {
+    await page.goto("/rewards");
     const signInLink = page
       .getByRole("navigation", { name: "Main navigation" })
       .getByRole("link", { name: /^Sign in$/ });
@@ -78,8 +78,8 @@ test.describe("Sign-in entry and form validation", () => {
     expect(hasNoValidate).toBe(true);
   });
 
-  test("marketing homepage skip-link targets the main content", async ({ page }) => {
-    await page.goto("/");
+  test("Rewards feature page skip-link targets the main content", async ({ page }) => {
+    await page.goto("/rewards");
     const skipLink = page.locator(".rh-skip").first();
     await expect(skipLink).toHaveAttribute("href", "#main-content");
     // The target id must exist in the DOM.

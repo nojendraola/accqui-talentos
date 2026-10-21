@@ -169,9 +169,9 @@ test.describe("/auth/callback completes OAuth on the server", () => {
   });
 });
 
-test.describe("Homepage dark-surface contrast", () => {
+test.describe("Rewards feature dark-surface contrast", () => {
   test("navigation and secondary copy use stable high-contrast colours", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/rewards");
     const colours = await page.evaluate(() => {
       const read = (selector: string) => {
         const element = document.querySelector<HTMLElement>(selector);
@@ -193,7 +193,7 @@ test.describe("Homepage dark-surface contrast", () => {
   });
 
   test("secondary footer text remains visibly distinct", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/rewards");
     await page.locator(".rh-footer").scrollIntoViewIfNeeded();
     await expect(page.locator(".rh-footer__bottom")).toHaveCSS(
       "color",

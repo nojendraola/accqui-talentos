@@ -26,7 +26,7 @@ const VIEWPORTS = [
 const PUBLIC_ROUTES = [
   "/",
   "/rent-rewards",
-  "/events",
+  "/rewards",
   "/review",
   "/careers",
   "/join/apply",
@@ -37,9 +37,9 @@ const PUBLIC_ROUTES = [
 ] as const;
 
 const PAGE_HEADINGS: Record<(typeof PUBLIC_ROUTES)[number], string> = {
-  "/": "Rent paid. Life opens up.",
+  "/": "Renting in Britain is broken. We're listening first.",
   "/rent-rewards": "Rent paid. Something back.",
-  "/events": "Find the night. Skip the fee.",
+  "/rewards": "Rent paid. Life opens up.",
   "/review": "Review your rent. Shape what gets built.",
   "/careers": "Build technology for a system that forgot the renter.",
   "/join/apply": "First things first.",
