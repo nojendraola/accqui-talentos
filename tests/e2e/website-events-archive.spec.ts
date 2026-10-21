@@ -1,21 +1,29 @@
 import { expect, test } from "@playwright/test";
 import { createServer, type Server } from "node:http";
+import { startPublicCatalogueFixture } from "../../scripts/ci/archive-public-catalogue-fixture.mjs";
 
 // Current production contract: old runtime enablement must not reopen Events.
 // This local trap records unexpected booking transport calls, without a service.
 test.describe.serial("permanent website archive and restored homepage", () => {
   let trap: Server;
   const backendCalls: string[] = [];
+  const catalogueAudit: { requests: string[]; unexpected: string[] } = { requests: [], unexpected: [] };
+  let catalogueFixture: Awaited<ReturnType<typeof startPublicCatalogueFixture>> | undefined;
   test.beforeAll(async () => {
     trap = createServer((request, response) => {
       backendCalls.push(`${request.method} ${request.url}`);
       response.writeHead(500); response.end("Unexpected archive backend call");
     });
     await new Promise<void>((resolve, reject) => { trap.once("error", reject); trap.listen(8181, "127.0.0.1", resolve); });
+    catalogueFixture = await startPublicCatalogueFixture(catalogueAudit);
   });
   test.afterAll(async () => {
-    await new Promise<void>((resolve, reject) => trap.close(error => error ? reject(error) : resolve()));
+    try { await catalogueFixture?.close(); }
+    finally {
+      if (trap?.listening) await new Promise<void>((resolve, reject) => trap.close(error => error ? reject(error) : resolve()));
+    }
     expect(backendCalls).toEqual([]);
+    expect(catalogueAudit.unexpected, "CI-only public catalogue must reject no unexpected or credentialed requests").toEqual([]);
   });
   test("direct pages, staff tools, APIs and static assets reject reads and empty writes", async ({ request }) => {
     const paths = ["/events", "/events/a", "/events/a/checkout", "/events/a/pay", "/events/a/confirmation", "/app/events", "/app/events/tickets", "/app/events/a/pay", "/staff/events/a", "/staff/event-administration/new", "/staff/event-administration/a/orders", "/scanner", "/scanner.webmanifest", "/events/261715fd-dcdb-4808-a8b9-ef9aa9842c35/hero.png", "/events/a.html", "/%65vents/a", "/api/events-artwork/a.png", "/api/events-scanner/device", "/api/events-scanner/admissions", "/api/internal/events-ticket-delivery", "/admin/rewards/events", "/admin/email-templates/events-tickets", "/admin/email-templates/events-tickets/history"];
@@ -99,7 +107,11 @@ test.describe.serial("permanent website archive and restored homepage", () => {
       await expect(page.locator("body")).not.toContainText(/\bEvents\b|booking fee/);
     }
     expect(await (await request.get("/")).text()).not.toMatch(/Accqui Rent Rewards and Events|event booking fees/);
+    // Explicit known-empty CI catalogue; this is not hosted-provider acceptance.
+    const beforeSitemapReads = catalogueAudit.requests.length;
     const sitemap = await request.get("/sitemap.xml"); expect(sitemap.status()).toBe(200);
+    expect(catalogueAudit.requests.slice(beforeSitemapReads), "successful sitemap must consume the configured public partners fixture").toContain("GET /v1/public/catalogue/partners?limit=50");
+    expect(catalogueAudit.unexpected).toEqual([]);
     const xml = await sitemap.text(); expect(xml).toContain("/rewards"); expect(xml).not.toMatch(/<loc>[^<]*\/events/);
     const og = await request.get("/opengraph-image"); expect(og.status()).toBe(200); expect(og.headers()["content-type"]).toContain("image/png");
   });

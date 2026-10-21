@@ -210,13 +210,13 @@ describe("shared PublicNav across products and existing page shells", () => {
     await browserExpect(nav.getByRole("link", { name: "Events", exact: true })).toHaveCount(0);
     await browserExpect(nav.getByRole("link", { name: "Careers", exact: true })).toHaveAttribute("href", surface === "careers" ? "/careers" : "https://careers.example.test/careers");
     await browserExpect(nav.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", surface === "main" ? "https://careers.example.test/auth/signin?next=/portal" : surface === "rewards" ? "/auth/signin?next=/app" : "/auth/signin?next=/portal");
-    const destination = surface === "main" ? "https://rewards.example.test/rent-rewards" : "https://main.example.test/events";
+    const destination = surface === "main" ? "https://rewards.example.test/rent-rewards" : "https://main.example.test/review";
     const arrivals: string[] = [];
     await context.route(destination, async route => {
       arrivals.push(`${route.request().method()} ${route.request().url()}`);
       await route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en"><head><title>Synthetic destination</title></head><body><main><h1>Intercepted product destination</h1></main></body></html>' });
     });
-    const journey = nav.getByRole("link", { name: surface === "main" ? "Rewards" : "Events", exact: true });
+    const journey = nav.getByRole("link", { name: surface === "main" ? "Rewards" : "Renter reviews", exact: true });
     await journey.focus();
     await page.keyboard.press("Enter");
     await browserExpect(page).toHaveURL(destination);
@@ -257,7 +257,7 @@ describe("modern recovery and account-deletion result states", () => {
       expect(await page.locator(".dsgn-play,.play-publicnav").count()).toBe(0);
       if (view === "not-found") {
         await browserExpect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/rent-rewards");
-        await browserExpect(page.getByRole("link", { name: "Explore events" })).toHaveAttribute("href", "https://accqui.com/events");
+        await browserExpect(page.getByRole("link", { name: "Explore events" })).toHaveCount(0);
         await browserExpect(page.getByRole("link", { name: "Get help" })).toHaveAttribute("href", "/support");
         await page.getByRole("link", { name: "Skip to content" }).focus();
         await page.keyboard.press("Enter");

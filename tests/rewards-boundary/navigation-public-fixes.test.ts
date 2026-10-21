@@ -18,12 +18,12 @@ const surface = (name: string) => {
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://accqui.com");
 };
 describe("public navigation fixes (offline rendering, not hosted acceptance)", () => {
-  it("keeps Rewards sign-in and home local, with public Events and Careers on their own working origins", () => {
+  it("keeps Rewards sign-in and home local, with archived Events absent and Careers on its working origin", () => {
     surface("rewards");
     const html = renderToStaticMarkup(createElement(PublicNav));
     expect(html).toContain('href="/auth/signin?next=/app"');
     expect(html).toContain('href="/rent-rewards"');
-    expect(html).toContain('href="https://accqui.com/events"');
+    expect(html).not.toContain('href="https://accqui.com/events"');
     expect(html).toContain('href="https://accqui.com/careers"');
     expect(html).not.toContain('href="/portal"');
     expect(html).toContain('/accqui-logo.svg'); expect(html).not.toContain("play-publicnav");
@@ -52,7 +52,7 @@ describe("public navigation fixes (offline rendering, not hosted acceptance)", (
   it("uses modern product-correct dead-link recovery and does not claim deletion from a URL", () => {
     surface("rewards");
     const missing = renderToStaticMarkup(createElement(NotFound));
-    expect(missing).toContain('href="/rent-rewards"'); expect(missing).toContain('href="https://accqui.com/events"');
+    expect(missing).toContain('href="/rent-rewards"'); expect(missing).not.toContain('href="https://accqui.com/events"');
     expect(missing).not.toContain('href="/careers"'); expect(missing).not.toContain("dsgn-play");
     const deletion = renderToStaticMarkup(createElement(AccountDeletionResult));
     expect(deletion).toContain("does not confirm that an account was deleted");

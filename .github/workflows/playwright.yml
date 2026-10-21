@@ -145,10 +145,18 @@ jobs:
 
       - name: Isolated Rewards web build contract (no cloud access)
         if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
-        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
+        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs scripts/ci/archive-public-catalogue-fixture.test.mjs
 
       - name: Build
         run: npm run build
+
+      - name: Prepare CI-only public catalogue TLS fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/archive-catalogue-fixture"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$RUNNER_TEMP/archive-catalogue-fixture/key.pem" \
+            -out "$RUNNER_TEMP/archive-catalogue-fixture/cert.pem"
 
       - name: Run Playwright tests
         # PR162's first signed-out admin request timed out on the dev server.
@@ -156,6 +164,11 @@ jobs:
         # the authentication request budget or be mistaken for live latency.
         # The separate Rewards design-preview server stays development-only.
         env:
+          # Synthetic, read-only empty catalogue on this job's loopback only.
+          REWARDS_API_BASE_URL: "https://127.0.0.1:8182"
+          ARCHIVE_CATALOGUE_CERT_PATH: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
+          ARCHIVE_CATALOGUE_KEY_PATH: "${{ runner.temp }}/archive-catalogue-fixture/key.pem"
+          NODE_EXTRA_CA_CERTS: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
           PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: npm run test:e2e
 
@@ -247,8 +260,21 @@ jobs:
           TEST_WORKER_DATABASE_URL: "postgresql://ticketing_worker_local@127.0.0.1:5432/events_ci_test"
         run: npm test
 
+      - name: Prepare CI-only public catalogue TLS fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/archive-catalogue-fixture"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$RUNNER_TEMP/archive-catalogue-fixture/key.pem" \
+            -out "$RUNNER_TEMP/archive-catalogue-fixture/cert.pem"
+
       - name: Archived website, production build
         env:
+          # Synthetic, read-only empty catalogue on this job's loopback only.
+          REWARDS_API_BASE_URL: "https://127.0.0.1:8182"
+          ARCHIVE_CATALOGUE_CERT_PATH: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
+          ARCHIVE_CATALOGUE_KEY_PATH: "${{ runner.temp }}/archive-catalogue-fixture/key.pem"
+          NODE_EXTRA_CA_CERTS: "${{ runner.temp }}/archive-catalogue-fixture/cert.pem"
           EVENTS_PREVIEW_ENABLED: "true"
           EVENTS_SURFACE_ENABLED: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8181"
