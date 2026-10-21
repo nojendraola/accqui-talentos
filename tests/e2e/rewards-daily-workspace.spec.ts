@@ -8,9 +8,10 @@ import { expect, test, type Page } from "@playwright/test";
 const paths = [
   "/admin/rewards", "/admin/rewards/partners", "/admin/rewards/offers",
   "/admin/rewards/rent", "/admin/rewards/ledger", "/admin/rewards/redemptions",
-  "/admin/rewards/members", "/admin/rewards/events", "/admin/rewards/messages",
+  "/admin/rewards/members", "/admin/rewards/messages",
   "/admin/rewards/audit", "/admin/rewards/economics", "/admin/rewards/evidence-holds",
 ] as const;
+const archivedEventsPath = "/admin/rewards/events";
 
 function isPreviewProject(name: string) {
   return name.startsWith("rewards-preview");
@@ -23,6 +24,8 @@ test.beforeEach(async ({ baseURL }) => {
 
 async function expectActiveDestination(page: Page, path: string) {
   const sidebar = page.locator(".rw-sidebar").getByRole("navigation", { includeHidden: true });
+  await expect(sidebar.locator(`a[href="${archivedEventsPath}"]`)).toHaveCount(0);
+  await expect(sidebar).not.toContainText(/\bevents\b/i);
   await expect(sidebar.locator('a[aria-current="page"]')).toHaveCount(1);
   await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute("href", path);
   for (const other of paths.filter((candidate) => candidate !== path)) {
@@ -59,6 +62,20 @@ test.describe("Rewards Daily signed-out boundary", () => {
       expect(await response.text()).not.toContain("rw-shell");
     });
   }
+});
+
+// This boundary also runs against both development-preview projects. Preview
+// access must not restore the retired route or reach protected workspace markup.
+test("archived Events workspace stays unavailable in every local project", async ({ request }) => {
+  const response = await request.get(archivedEventsPath, { maxRedirects: 0 });
+  expect(response.status(), archivedEventsPath).toBe(404);
+  expect(response.headers()["cache-control"], archivedEventsPath).toContain("no-store");
+  expect(response.headers()["set-cookie"], archivedEventsPath).toBeUndefined();
+  expect(response.headers().location, archivedEventsPath).toBeUndefined();
+  const body = await response.text();
+  expect(JSON.parse(body), archivedEventsPath).toEqual({ error: "not_found" });
+  expect(body, archivedEventsPath).not.toContain("rw-shell");
+  expect(body, archivedEventsPath).not.toContain("rw-main");
 });
 
 test.describe("Rewards Daily development preview", () => {
