@@ -268,7 +268,7 @@ export function RewardsEventsHomepage() {
                   <h3>Clear reward conditions.</h3>
                   <p>
                     Check the offer’s eligibility, terms and availability in your
-                    account. A displayed offer does not guarantee entitlement.
+                    account. A displayed offer alone does not establish entitlement.
                   </p>
                 </div>
               </article>

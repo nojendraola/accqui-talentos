@@ -30,12 +30,37 @@ test.describe.serial("permanent website archive and restored homepage", () => {
   test("all optimizer-prefix variants deny archived image sources while normal images work", async ({ request }) => {
     for (const path of ["/_next/image", "/_next/image/", "/_next/image/anything", "/_next/image-suffix"]) {
       for (const url of ["/events/261715fd-dcdb-4808-a8b9-ef9aa9842c35/hero.png", "/accqui-nightlife.jpg", "https://accqui.com/events/a.png", "https://www.accqui.com/accqui-nightlife.jpg"]) {
-        const response = await request.get(`${path}?url=${encodeURIComponent(url)}&w=64&q=75`, { maxRedirects: 0 });
-        expect(response.status()).toBe(404); expect(response.headers()["cache-control"]).toContain("no-store");
+        const requestedUrl = `${path}?url=${encodeURIComponent(url)}&w=64&q=75`;
+        const response = await request.get(requestedUrl, { maxRedirects: 0 });
+        expect(response.headers()["set-cookie"], requestedUrl).toBeUndefined();
+        if (path === "/_next/image/" && response.status() === 308) {
+          // Next's built-in trailing-slash redirect precedes the archive proxy.
+          // It may normalize this one path; the canonical request must still fail.
+          const requested = new URL(response.url());
+          const canonical = new URL(requested); canonical.pathname = "/_next/image";
+          const location = response.headers().location;
+          expect(location, requestedUrl).toBeDefined();
+          const destination = new URL(location!, requested);
+          expect(destination.origin, requestedUrl).toBe(requested.origin);
+          expect(destination.pathname, requestedUrl).toBe("/_next/image");
+          expect(destination.search, requestedUrl).toBe(requested.search);
+          expect(destination.href, requestedUrl).toBe(canonical.href);
+          const terminal = await request.get(destination.href, { maxRedirects: 0 });
+          const terminalRequest = `${requestedUrl} -> ${destination.href}`;
+          expect(terminal.status(), terminalRequest).toBe(404);
+          expect(terminal.headers()["cache-control"], terminalRequest).toContain("no-store");
+          expect(terminal.headers()["set-cookie"], terminalRequest).toBeUndefined();
+          expect(terminal.headers().location, terminalRequest).toBeUndefined();
+        } else {
+          expect(response.status(), requestedUrl).toBe(404);
+          expect(response.headers()["cache-control"], requestedUrl).toContain("no-store");
+          expect(response.headers().location, requestedUrl).toBeUndefined();
+        }
       }
     }
-    expect((await request.get("/icon-32.png")).status()).toBe(200);
-    expect((await request.get("/_next/image?url=%2Ficon-32.png&w=64&q=75")).status()).toBe(200);
+    expect((await request.get("/icon-32.png")).status(), "/icon-32.png").toBe(200);
+    expect((await request.get("/_next/image?url=%2Ficon-32.png&w=64&q=75")).status(), "/_next/image?url=%2Ficon-32.png&w=64&q=75").toBe(200);
+    expect(backendCalls, "optimizer requests must not call the archived backend").toEqual([]);
   });
   test("desktop and phone users reach Rewards from the restored renter homepage", async ({ page }) => {
     for (const width of [1440, 390]) {

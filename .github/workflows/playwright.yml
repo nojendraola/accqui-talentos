@@ -78,6 +78,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
+        id: root_install
         run: npm ci
 
       - name: Audit application and worker dependencies
@@ -105,21 +106,26 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Lint
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npm run lint
 
       - name: Banned lexicon (trust gate)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         # "Truth before marketing … words that fail it don't ship" — the
         # homepage makes this claim, so the check must be a CI gate, not a
         # manual practice. See scripts/banned-lexicon.sh.
         run: bash scripts/banned-lexicon.sh
 
       - name: Typecheck (app)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npx tsc --noEmit
 
       - name: Typecheck (tests/e2e)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npx tsc --noEmit -p tests/e2e/tsconfig.json
 
       - name: Unit tests
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         # The only automated coverage of the property-domain predicates —
         # occupancy overlap, inspection access, capture-gate accuracy,
         # derivative access. No browser, no services, no secrets, ~2s. It runs
@@ -134,9 +140,11 @@ jobs:
         run: npm run test:unit
 
       - name: Rewards boundary contracts
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: npm run test:rewards-boundary
 
       - name: Isolated Rewards web build contract (no cloud access)
+        if: ${{ !cancelled() && steps.root_install.outcome == 'success' }}
         run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
 
       - name: Build
