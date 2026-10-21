@@ -11,12 +11,12 @@ import { Logo } from "@/components/ui/Logo";
 import { HomeMotion, HomeNavigation } from "./HomeExperience";
 
 const archivo = localFont({
-  "src": "../../../app/fonts/archivo/Archivo-Variable.ttf",
-  "variable": "--font-accqui-home",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "../../../app/fonts/archivo/Archivo-Variable.ttf",
+  variable: "--font-accqui-home",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 const faqs = [

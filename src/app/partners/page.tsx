@@ -6,12 +6,12 @@ import { ArrowRight, BarChart3, Building2, CalendarDays, Check, MapPin, ScanLine
 import { Logo } from "@/components/ui/Logo";
 
 const archivo = localFont({
-  "src": "../fonts/archivo/Archivo-Variable.ttf",
-  "variable": "--font-accqui-partner",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "../fonts/archivo/Archivo-Variable.ttf",
+  variable: "--font-accqui-partner",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 export const metadata: Metadata = {

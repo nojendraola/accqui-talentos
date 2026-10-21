@@ -20,12 +20,12 @@ import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { authShellContext } from "@/lib/auth/shell-context";
 
 const archivo = localFont({
-  "src": "../../app/fonts/archivo/Archivo-Variable.ttf",
-  "variable": "--font-accqui-auth",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "../../app/fonts/archivo/Archivo-Variable.ttf",
+  variable: "--font-accqui-auth",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 interface AuthShellProps {

@@ -9,12 +9,12 @@ import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { layoutSignInHref } from "@/lib/auth/layout-navigation";
 
 const archivo = localFont({
-  "src": "../../fonts/archivo/Archivo-Variable.ttf",
-  "variable": "--font-accqui-partner",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "../../fonts/archivo/Archivo-Variable.ttf",
+  variable: "--font-accqui-partner",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 export const dynamic = "force-dynamic";

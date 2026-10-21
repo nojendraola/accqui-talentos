@@ -43,69 +43,69 @@ import "./designs/public-marketplace.css";
 import "./legal/policies.css";
 
 const inter = localFont({
-  "src": "./fonts/inter/Inter-Variable.ttf",
-  "variable": "--font-inter",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "./fonts/inter/Inter-Variable.ttf",
+  variable: "--font-inter",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 const dmSerif = localFont({
-  "src": "./fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
-  "variable": "--font-dm-serif",
-  "weight": "400",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Times New Roman"
+  src: "./fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
+  variable: "--font-dm-serif",
+  weight: "400",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Times New Roman"
 });
 
 // Geometric-rounded display font for the application flow — gives the
 // one-question-per-screen surface its friendly, modern-SaaS feel
 // (the "Outfit" look) without touching the rest of the editorial site.
 const outfit = localFont({
-  "src": [
+  src: [
     {
-      "path": "./fonts/outfit/Outfit-Variable.ttf",
-      "weight": "400",
-      "style": "normal"
+      path: "./fonts/outfit/Outfit-Variable.ttf",
+      weight: "400",
+      style: "normal"
     },
     {
-      "path": "./fonts/outfit/Outfit-Variable.ttf",
-      "weight": "500",
-      "style": "normal"
+      path: "./fonts/outfit/Outfit-Variable.ttf",
+      weight: "500",
+      style: "normal"
     },
     {
-      "path": "./fonts/outfit/Outfit-Variable.ttf",
-      "weight": "600",
-      "style": "normal"
+      path: "./fonts/outfit/Outfit-Variable.ttf",
+      weight: "600",
+      style: "normal"
     },
     {
-      "path": "./fonts/outfit/Outfit-Variable.ttf",
-      "weight": "700",
-      "style": "normal"
+      path: "./fonts/outfit/Outfit-Variable.ttf",
+      weight: "700",
+      style: "normal"
     },
     {
-      "path": "./fonts/outfit/Outfit-Variable.ttf",
-      "weight": "800",
-      "style": "normal"
+      path: "./fonts/outfit/Outfit-Variable.ttf",
+      weight: "800",
+      style: "normal"
     }
   ],
-  "variable": "--font-outfit",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  variable: "--font-outfit",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 // The public Rewards and Events product uses the same editorial grotesk as
 // the new Accqui homepage. Exposing it as a variable keeps Careers and the
 // legacy product tools visually untouched until they are deliberately moved.
 const archivo = localFont({
-  "src": "./fonts/archivo/Archivo-Variable.ttf",
-  "variable": "--font-accqui-site",
-  "weight": "100 900",
-  "style": "normal",
-  "display": "swap",
-  "adjustFontFallback": "Arial"
+  src: "./fonts/archivo/Archivo-Variable.ttf",
+  variable: "--font-accqui-site",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial"
 });
 
 export const metadata: Metadata = {

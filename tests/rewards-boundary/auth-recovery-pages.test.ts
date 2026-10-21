@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ identity: vi.fn(), bootstrap: vi.fn() }));
-vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "archivo" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "archivo" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
