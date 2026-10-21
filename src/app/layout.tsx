@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Inter, DM_Serif_Display, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { CookieBanner } from "@/components/CookieBanner";
 import { EssentialCookieNotice } from "@/components/legal/EssentialCookieNotice";
 import { productSurface } from "@/lib/product-surface";
@@ -42,36 +42,70 @@ import "./designs/rewards-home.css";
 import "./designs/public-marketplace.css";
 import "./legal/policies.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
+const inter = localFont({
+  "src": "./fonts/inter/Inter-Variable.ttf",
+  "variable": "--font-inter",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
 });
 
-const dmSerif = DM_Serif_Display({
-  variable: "--font-dm-serif",
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
+const dmSerif = localFont({
+  "src": "./fonts/dm-serif-display/DMSerifDisplay-Regular.ttf",
+  "variable": "--font-dm-serif",
+  "weight": "400",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Times New Roman"
 });
 
 // Geometric-rounded display font for the application flow — gives the
 // one-question-per-screen surface its friendly, modern-SaaS feel
 // (the "Outfit" look) without touching the rest of the editorial site.
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
+const outfit = localFont({
+  "src": [
+    {
+      "path": "./fonts/outfit/Outfit-Variable.ttf",
+      "weight": "400",
+      "style": "normal"
+    },
+    {
+      "path": "./fonts/outfit/Outfit-Variable.ttf",
+      "weight": "500",
+      "style": "normal"
+    },
+    {
+      "path": "./fonts/outfit/Outfit-Variable.ttf",
+      "weight": "600",
+      "style": "normal"
+    },
+    {
+      "path": "./fonts/outfit/Outfit-Variable.ttf",
+      "weight": "700",
+      "style": "normal"
+    },
+    {
+      "path": "./fonts/outfit/Outfit-Variable.ttf",
+      "weight": "800",
+      "style": "normal"
+    }
+  ],
+  "variable": "--font-outfit",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
 });
 
 // The public Rewards and Events product uses the same editorial grotesk as
 // the new Accqui homepage. Exposing it as a variable keeps Careers and the
 // legacy product tools visually untouched until they are deliberately moved.
-const archivo = Archivo({
-  variable: "--font-accqui-site",
-  subsets: ["latin"],
-  display: "swap",
+const archivo = localFont({
+  "src": "./fonts/archivo/Archivo-Variable.ttf",
+  "variable": "--font-accqui-site",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
 });
 
 export const metadata: Metadata = {
@@ -144,6 +178,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
+      style={{ fontOpticalSizing: "none" }}
       className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} ${archivo.variable} h-full antialiased`}
       data-brand="mission"
       data-scroll-behavior="smooth"

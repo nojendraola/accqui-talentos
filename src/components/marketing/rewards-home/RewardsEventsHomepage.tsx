@@ -1,6 +1,6 @@
 import { publicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import {
   ArrowDown,
   ArrowRight,
@@ -10,10 +10,13 @@ import {
 import { Logo } from "@/components/ui/Logo";
 import { HomeMotion, HomeNavigation } from "./HomeExperience";
 
-const archivo = Archivo({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-accqui-home",
+const archivo = localFont({
+  "src": "../../../app/fonts/archivo/Archivo-Variable.ttf",
+  "variable": "--font-accqui-home",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
 });
 
 const faqs = [

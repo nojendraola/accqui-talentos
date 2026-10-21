@@ -3,12 +3,19 @@ import { PartnerPortalNav } from "@/components/rewards/PartnerPortalNav";
 import { redirect } from "next/navigation";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { Logo } from "@/components/ui/Logo";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import { isPartnerReportsEnabled, PARTNER_REPORT_PATH } from "@/lib/rewards/partner-reports";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { layoutSignInHref } from "@/lib/auth/layout-navigation";
 
-const archivo = Archivo({ subsets: ["latin"], display: "swap", variable: "--font-accqui-partner" });
+const archivo = localFont({
+  "src": "../../fonts/archivo/Archivo-Variable.ttf",
+  "variable": "--font-accqui-partner",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
+});
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Partner portal", template: "%s · Accqui Partner" }, robots: { index: false, follow: false } };

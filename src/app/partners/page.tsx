@@ -1,11 +1,18 @@
 import { publicProductHref } from "@/lib/public-navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import { ArrowRight, BarChart3, Building2, CalendarDays, Check, MapPin, ScanLine, SlidersHorizontal } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 
-const archivo = Archivo({ subsets: ["latin"], display: "swap", variable: "--font-accqui-partner" });
+const archivo = localFont({
+  "src": "../fonts/archivo/Archivo-Variable.ttf",
+  "variable": "--font-accqui-partner",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
+});
 
 export const metadata: Metadata = {
   title: "Accqui for business",

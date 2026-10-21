@@ -13,16 +13,19 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Archivo } from "next/font/google";
+import localFont from "next/font/local";
 import { Logo } from "@/components/ui/Logo";
 import { productSurface } from "@/lib/product-surface";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { authShellContext } from "@/lib/auth/shell-context";
 
-const archivo = Archivo({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-accqui-auth",
+const archivo = localFont({
+  "src": "../../app/fonts/archivo/Archivo-Variable.ttf",
+  "variable": "--font-accqui-auth",
+  "weight": "100 900",
+  "style": "normal",
+  "display": "swap",
+  "adjustFontFallback": "Arial"
 });
 
 interface AuthShellProps {
